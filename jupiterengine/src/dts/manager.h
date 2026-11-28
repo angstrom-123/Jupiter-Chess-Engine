@@ -2,16 +2,12 @@
 
 #include "datastructure/buffer.h"
 #include "dts/messageQueue.h"
+#include "dts/splitBlock.h"
 #include "dts/treeState.h"
 #include "dts/types.h"
 #include <atomic>
 #include <condition_variable>
-#include <cstddef>
 #include <thread>
-
-// const std::size_t DTS_MAX_THREADS = 8;
-// TODO: Increase this again
-const std::size_t DTS_MAX_THREADS = 1;
 
 class DTSManager {
 public:
@@ -24,6 +20,8 @@ public:
     void MetricsJSON(std::string& result) const;
 
     // Inter-thread communication
+    TreeState *WorkerGetTreeStateBlock(ThreadId me);
+    SplitBlockManager& WorkerGetSplitBlockManager(ThreadId me) { (void) me; return m_SplitBlockManager; }
     Message WorkerReadMessage(ThreadId me);
     bool WorkerShouldStop(ThreadId me);
     void WorkerSetSearchComplete();
@@ -46,12 +44,14 @@ private:
     // is protected by this mutex. The main thread waits on this condition variable until either the 
     // search is done or the maximum search time is reached. In case of timeout (where search done 
     // is false), a boolean flag is set telling all workers to terminate.
-    bool m_SearchDone;
-    std::mutex m_SearchDoneMutex;
-    std::condition_variable m_SearchDoneCondition;
+    bool m_SearchDone{false};
+    std::mutex m_SearchDoneMutex{};
+    std::condition_variable m_SearchDoneCondition{};
 
-    std::atomic<bool> m_StopRequested;  // For telling the workers to abort
-    std::atomic<uint32_t> m_BestMove;  
+    std::atomic<bool> m_StopRequested{false};           // For telling the workers to abort
+    std::atomic<uint32_t> m_BestMove{0};  
+
+    SplitBlockManager m_SplitBlockManager{};
 
     Buffer<std::thread, DTS_MAX_THREADS> m_Threads;
     Buffer<MessageQueue *, DTS_MAX_THREADS> m_Queues;   // Each thread's message queue for comms

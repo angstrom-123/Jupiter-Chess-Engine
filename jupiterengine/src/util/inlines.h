@@ -5,5 +5,5 @@
 #elif defined(__GNUC__) || defined(__clang__)
     #define INLINE inline __attribute__((always_inline))
 #else 
-    #define INLINE inline
+    #define INLINE
 #endif

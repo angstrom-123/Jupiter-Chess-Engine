@@ -47,7 +47,7 @@ Move DTSManager::FindBest(uint64_t msLeft)
     //       Might be better to have a live threadpool the whole time and just send it commands to 
     //       initialise each thread for each search, rather than spawning new threads each time.
     for (ThreadId i = 0; i < DTS_MAX_THREADS; i++) {
-        m_Threads.EmplaceBack([this, i] { Worker::EntryPoint(*this, i); });
+        m_Threads.EmplaceBack([this, i] { Worker::EntryPoint(*this, m_SplitBlockManager, i); });
     }
 
     // Tell one thread to kick off the dts search, it will bring in the others 
@@ -105,6 +105,13 @@ void DTSManager::MetricsJSON(std::string& result) const
     //  ptSize
     //  bookMoves
     result = "Not implemented: metrics";
+}
+
+TreeState *DTSManager::WorkerGetTreeStateBlock(ThreadId me)
+{
+    JUPITER_TRACE();
+
+    return &m_TreeStates[me];
 }
 
 Message DTSManager::WorkerReadMessage(ThreadId me)
@@ -169,7 +176,7 @@ void DTSManager::WorkerSendMessageTo(Command::Value command, ThreadId me, Thread
             Message message {
                 .command = command,
                 .sentBy = me,
-                .helpBlock = &m_TreeStates[to]
+                .noPayload = 0
             };
             m_Queues[to]->Enqueue(message);
             break;

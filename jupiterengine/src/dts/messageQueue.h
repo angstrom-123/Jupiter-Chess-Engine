@@ -42,9 +42,9 @@ struct Message {
     ThreadId sentBy{THREAD_ID_MAX};
     
     union {
+        uint64_t noPayload;             // HELP
         EvaluatorConstants *weights;    // TUNE
         uint64_t msLeft;                // GO
-        TreeState *helpBlock;           // HELP
     };
 };
 
