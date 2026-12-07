@@ -1,5 +1,7 @@
 #include "messageQueue.h"
 
+// TODO: Optimisation: Could I make this lock free?
+
 void MessageQueue::Enqueue(const Message& message)
 {
     JUPITER_TRACE();

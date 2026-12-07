@@ -62,7 +62,7 @@ public:
     ~TranspositionTable();
     void Store(TranspositionTableEntry entry);
     TranspositionTableEntry Probe(ZobristKey hash) const;
-    INLINE const void *Line(ZobristKey hash) const { return &m_Table[Index(hash)]; }
+    INLINE const void *ProbeDirect(ZobristKey hash) const { return &m_Table[Index(hash)]; }
     std::size_t OccupancyBytes() const;
     INLINE static Cutoff::Value ClassifyCutoff(int32_t bestScore, int32_t startAlpha, int32_t windowBeta)
     {

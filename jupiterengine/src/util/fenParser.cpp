@@ -1,11 +1,16 @@
-#include "fenParser.h"
 #include "util/instrumenter.h"
 #include "util/exception.h"
 #include <charconv>
 #include <cstring>
+#include "fenParser.h"
 
 namespace fen {
-    bool SplitFEN(const char *_Nonnull fen, uint64_t length, FenView (&views)[13]) 
+    struct View {
+        uint64_t start;
+        uint64_t end;
+    };
+
+    bool SplitFEN(const char *_Nonnull fen, uint64_t length, View (&views)[13]) 
     {
         JUPITER_TRACE();
 
@@ -60,14 +65,14 @@ namespace fen {
         return true;
     }
 
-    void Parse(const char *_Nonnull fen, uint64_t *_Nullable halfMoveRes, uint64_t *_Nullable fullMoveRes, BoardState& res)
+    void Parse(const char *_Nonnull fen, uint64_t *_Nullable fullMoveRes, BoardState& res)
     {
         JUPITER_TRACE();
 
         uint64_t length = std::strlen(fen);
 
         // Split at delimiters and initial validation
-        FenView views[13];
+        View views[13];
         if (!SplitFEN(fen, length, views))
             throw JupiterException(std::string("Malformed FEN string: ") + fen);
 
@@ -77,7 +82,7 @@ namespace fen {
 
             uint64_t boardIndex = 0;
             for (uint64_t i = 0; i < 8; i++) {
-                const FenView& v = views[i];
+                const View& v = views[i];
                 for (uint64_t j = v.start; j < v.end; j++) {
                     if (boardIndex >= 64)
                         throw JupiterException(std::string("Bad piece positions in FEN string: ") + fen);
@@ -117,7 +122,7 @@ namespace fen {
 
         // Read color to move 
         {
-            const FenView& v = views[8];
+            const View& v = views[8];
             if (v.end - v.start > 1)
                 throw JupiterException("Bad turn to move in FEN string");
             if (fen[v.start] == 'w')
@@ -132,7 +137,7 @@ namespace fen {
         {
             res.rights = 0;
 
-            const FenView& v = views[9];
+            const View& v = views[9];
 
             if (fen[v.start] != '-') {
                 for (uint64_t i = v.start; i < v.end; i++) {
@@ -159,7 +164,7 @@ namespace fen {
 
         // Read en-passant square
         {
-            const FenView& v = views[10];
+            const View& v = views[10];
             if (v.end - v.start == 1 && fen[v.start] == '-') {
                 res.enPassantIndex = UINT8_MAX;
             } else if (v.end - v.start == 2) {
@@ -174,18 +179,18 @@ namespace fen {
         }
 
         // Read half-move counter 
-        if (halfMoveRes) {
-            const FenView& v = views[11];
-            auto res = std::from_chars(&fen[v.start], &fen[v.end], *halfMoveRes);
-            if (res.ec != std::errc())
+        {
+            const View& v = views[11];
+            auto halfMove = std::from_chars(&fen[v.start], &fen[v.end], res.halfMove);
+            if (halfMove.ec != std::errc())
                 throw JupiterException(std::string("Bad half move counter in FEN string: ") + fen);
         }
 
         // Read full-move counter 
         if (fullMoveRes) {
-            const FenView& v = views[12];
-            auto res = std::from_chars(&fen[v.start], &fen[v.end], *fullMoveRes);
-            if (res.ec != std::errc())
+            const View& v = views[12];
+            auto halfMove = std::from_chars(&fen[v.start], &fen[v.end], *fullMoveRes);
+            if (halfMove.ec != std::errc())
                 throw JupiterException(std::string("Bad half move counter in FEN string: ") + fen);
         }
     }

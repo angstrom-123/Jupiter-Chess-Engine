@@ -1,5 +1,6 @@
 #include "splitBlock.h"
 #include <cstring>
+#include "util/assertion.h"
 
 SplitBlockManager::SplitBlockManager()
 {
@@ -9,13 +10,16 @@ SplitBlockManager::SplitBlockManager()
         m_FreeList.Push(i);
 }
 
-SplitBlockId SplitBlockManager::AllocateSplitBlock(ThreadId me, SplitBlockId parent, const History *_Nonnull history, const TreeNode *_Nonnull splitPoint)
+SplitBlockId SplitBlockManager::AllocateSplitBlock(ThreadId thread, SplitBlockId parent, uint16_t ply,
+        const BoardState *_Nonnull state, 
+        const History *_Nonnull history, 
+        const TreeNode *_Nonnull splitPoint)
 {
     JUPITER_TRACE();
 
     m_Lock.lock();
 
-    SplitBlockId id = SPLIT_BLOCK_INVALID;
+    SplitBlockId id = SPLIT_BLOCK_ID_MAX;
 
     if (m_FreeList.Size() > 0) {
         SplitBlockId id = m_FreeList.Top();
@@ -24,8 +28,15 @@ SplitBlockId SplitBlockManager::AllocateSplitBlock(ThreadId me, SplitBlockId par
         SplitBlock& sb = m_SplitBlocks[id];
         sb.lock.lock();
 
-        sb.createdBy = me;
+        sb.createdBy = thread;
         sb.parent = parent;
+        sb.ply = ply;
+        sb.workerBits = 1ull << thread;
+
+        // TODO: Optimisation:
+        //       Some of these are quite small so it might be better to copy them by hand rather 
+        //       than using memcpy. Needs testing.
+        std::memcpy(reinterpret_cast<void *>(&sb.state), state, sizeof(BoardState));
         std::memcpy(reinterpret_cast<void *>(&sb.splitPoint), splitPoint, sizeof(TreeNode));
         std::memcpy(reinterpret_cast<void *>(&sb.history), history, sizeof(History));
 
@@ -43,9 +54,8 @@ void SplitBlockManager::FreeSplitBlock(SplitBlockId id)
 
     m_Lock.lock();
 
-    // TODO: Make sure that the split block's mutex is not locked at this point. There's no quick 
-    //       assertion we can do here. If it's a problem then we can just lock the mutex before 
-    //       cleaning it up to make sure noone else can access it?
+    ASSERT(m_SplitBlocks[id].workerBits.load(std::memory_order_acquire) == 0);
+    ASSERT(!m_FreeList.Contains(id))
     m_FreeList.Push(id);
 
     m_Lock.unlock();

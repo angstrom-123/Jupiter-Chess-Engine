@@ -80,8 +80,3 @@ struct CastlingRight {
         return static_cast<Value>(4 + 4 * color);
     }
 };
-
-struct FenView {
-    uint64_t start;
-    uint64_t end;
-};

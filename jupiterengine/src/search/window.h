@@ -11,7 +11,14 @@ struct AlphaBeta {
     AlphaBeta() = default;
     AlphaBeta(int32_t alpha, int32_t beta)
         : alpha{alpha}, beta{beta} {}
-
+    AlphaBeta(const AlphaBeta& other) noexcept 
+        : alpha{other.alpha}, beta{other.beta} {}
+    AlphaBeta& operator=(const AlphaBeta &other) noexcept
+    {
+        alpha = other.alpha;
+        beta = other.beta;
+        return *this;
+    }
     INLINE AlphaBeta operator-() const { return AlphaBeta(-beta, -alpha); }
     INLINE AlphaBeta Null() const { return AlphaBeta(-alpha - 1, -alpha); }
     INLINE bool Contains(int32_t score) const { return score > alpha && score < beta; }

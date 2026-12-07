@@ -12,25 +12,43 @@
     #include "util/nullables.h"
 #endif
 
-constexpr std::size_t MAX_SPLITS_PER_THREAD = 4;
-constexpr std::size_t MAX_SPLIT_BLOCKS = MAX_SPLITS_PER_THREAD * DTS_MAX_THREADS;
-
-using SplitBlockId = std::size_t;
-constexpr SplitBlockId SPLIT_BLOCK_INVALID = SIZE_MAX;
-
 struct SplitBlock {
     std::mutex lock{};
-    TreeNode splitPoint;
-    History history;
-    SplitBlockId parent{SPLIT_BLOCK_INVALID};
+
+    // Full board state
+    BoardState state{};
+    History history{};
+
+    // For managing the block
     ThreadId createdBy{THREAD_ID_MAX};
+    SplitBlockId parent{SPLIT_BLOCK_ID_MAX};
+    uint16_t ply{0};
+    // A bit is set by each worker at this block and unset when they leave. Made it atomic so they 
+    // don't need to lock the split block to do this kind of thing.
+    std::atomic<uint64_t> workerBits{0}; // TODO: Does this need to be atomic?
+
+    // Edited by workers as they search, splitPoint holds a/b and best score
+    std::mutex moveLock{};
+    TreeNode splitPoint{};
+    Move bestMove{Move::Invalid()};
 };
 
 class SplitBlockManager {
 public:
     SplitBlockManager();
-    SplitBlockId AllocateSplitBlock(ThreadId me, SplitBlockId parent, const History *_Nonnull history, const TreeNode *_Nonnull splitPoint);
+    SplitBlockId AllocateSplitBlock(ThreadId thread, SplitBlockId parent, uint16_t ply,
+            const BoardState *_Nonnull state, 
+            const History *_Nonnull history, 
+            const TreeNode *_Nonnull splitPoint);
     void FreeSplitBlock(SplitBlockId id);
+    INLINE Move SelectMove(SplitBlockId id, const BoardState& state,  const Evaluator& eval, const HistoryTable& historyTable)
+    {
+        JUPITER_TRACE();
+        m_SplitBlocks[id].moveLock.lock();
+        Move move = m_SplitBlocks[id].splitPoint.moves.Stream(state, eval, historyTable);
+        m_SplitBlocks[id].moveLock.unlock();
+        return move;
+    }
     INLINE SplitBlock *_Nonnull Acquire(SplitBlockId id)
     {
         JUPITER_TRACE();
